@@ -5,7 +5,7 @@ import { ProjectDemoAccess } from './ProjectDemoAccess'
 
 type Props = { slug: string }
 
-const DEFAULT_TITLE = 'Sameer Abdul Basit — Full-Stack Developer, Karachi, Pakistan'
+const DEFAULT_TITLE = 'Sameer Abdul Basit | Full-Stack Developer Karachi Pakistan | Portfolio'
 
 const SHOT_LABELS: Record<string, string> = {
   home: 'Homepage',
@@ -19,12 +19,12 @@ const SHOT_LABELS: Record<string, string> = {
   authorization: 'Official authorisation',
   authorization1: 'Dealer certificates',
   footer: 'Footer & contact',
-  'shahco-01': 'Manage devices',
-  'shahco-02': 'Add printer',
-  'shahco-03': 'Connection flow',
-  'shahco-04': 'Printer setup',
-  'shahco-05': 'Print workflow',
-  'shahco-06': 'App interface',
+  'shahco-01': 'Add new printer',
+  'shahco-02': 'Home dashboard',
+  'shahco-03': 'Print history',
+  'shahco-04': 'Printing settings',
+  'shahco-05': 'Queue & token printing',
+  'shahco-06': 'Supported banks',
   chartofaccounts: 'Chart of accounts',
   transactions: 'Transactions',
   manual: 'Manual entry',
@@ -181,7 +181,6 @@ export default function ProjectGalleryPage({ slug }: Props) {
 
   return (
     <div className="gallery-page">
-      <div className="progress gallery-progress" aria-hidden="true" style={{ transform: 'scaleX(1)' }} />
       <header className="gallery-top">
         <a className="brand" href="#top" aria-label={`${profile.name} — home`}>
           {profile.name}
@@ -288,8 +287,13 @@ export default function ProjectGalleryPage({ slug }: Props) {
             {images.map((src, j) => {
               const label = shotLabel(src, j)
               return (
-                <article className="gallery-card" key={src}>
-                  <button type="button" className="gallery-shot" onClick={() => openAt(j)} aria-label={`Open ${label}`}>
+                <figure className="gallery-card" key={src}>
+                  <button
+                    type="button"
+                    className={`gallery-shot${isMobileShots ? ' gallery-shot--mobile' : ''}`}
+                    onClick={() => openAt(j)}
+                    aria-label={`Open ${label}`}
+                  >
                     <GalleryImage path={src} alt={`${project.name} — ${label}`} loading={j < 4 ? 'eager' : 'lazy'} />
                     <span className="gallery-shot-hover mono">View full size</span>
                   </button>
@@ -297,7 +301,7 @@ export default function ProjectGalleryPage({ slug }: Props) {
                     <span className="mono gallery-cap-idx">{String(j + 1).padStart(2, '0')}</span>
                     <span>{label}</span>
                   </figcaption>
-                </article>
+                </figure>
               )
             })}
           </div>

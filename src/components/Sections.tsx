@@ -11,7 +11,6 @@ import {
   projectTagLabels,
   projects,
   publicAsset,
-  soloProjectScope,
   skills,
   testimonial,
   whatsappHref,
@@ -20,6 +19,7 @@ import {
   type Skill,
 } from '../data/content'
 import { CopyButton } from './CopyButton'
+import { ProjectDeck } from './ProjectDeck'
 import { ProjectDemoAccess } from './ProjectDemoAccess'
 
 const Head = ({ n, id, title }: { n: string; id: string; title: string }) => (
@@ -30,16 +30,11 @@ export const About = () => (
   <section id="about" aria-labelledby="h-about" className="sec">
     <Head n="01" id="h-about" title="About" />
     <div className="two about-grid">
-      <div className="about-intro" data-reveal>
-        <figure className="about-photo">
-          <img src={publicAsset(profile.photo)} alt="" width={160} height={160} loading="lazy" decoding="async" />
-        </figure>
-        <div className="about-copy">
-          <p className="lead">
-            I'm Sameer, a software developer in {profile.location}. I build web applications, mobile and desktop apps, and the back-end systems behind them, mostly for real businesses with real workflows.
-          </p>
-          <p className="mono build-note">{profile.soloBuildLine}</p>
-        </div>
+      <div className="about-copy" data-reveal>
+        <p className="lead">
+          I'm Sameer, a software developer in {profile.location}. I build web applications, mobile and desktop apps, and the back-end systems behind them, mostly for real businesses with real workflows.
+        </p>
+        <p className="mono build-note">{profile.soloBuildLine}</p>
       </div>
       <ul className="tags" data-reveal>{aboutAreas.map(a => <li key={a}>{a}</li>)}</ul>
     </div>
@@ -50,12 +45,21 @@ export function Skills() {
   const [active, setActive] = useState<Skill>(() => skills.find(s => s.name.startsWith('Flutter')) ?? skills[0])
   return (
     <section id="skills" aria-labelledby="h-skills" className="sec">
-      <Head n="02" id="h-skills" title="Technology" />
+      <Head n="02" id="h-skills" title="Skills" />
       <div className="skills" data-reveal>
         <ul className="skill-list">
           {skills.map(s => (
             <li key={s.name}>
-              <button className={s === active ? 'on' : ''} onMouseEnter={() => setActive(s)} onFocus={() => setActive(s)} onClick={() => setActive(s)}>{s.name}</button>
+              <button
+                type="button"
+                aria-pressed={s === active}
+                className={s === active ? 'on' : ''}
+                onMouseEnter={() => setActive(s)}
+                onFocus={() => setActive(s)}
+                onClick={() => setActive(s)}
+              >
+                {s.name}
+              </button>
             </li>
           ))}
         </ul>
@@ -70,42 +74,55 @@ export function Skills() {
 }
 
 function ProjectCase({ p, index, flagship }: { p: Project; index: number; flagship?: boolean }) {
+  const isMobileShot = p.slug === 'shahco-print-bridge'
+  const totalShots = p.images?.length ?? 0
   return (
     <article className={`case${flagship ? ' case-flagship' : ''}`} data-reveal>
-      <div className="case-top">
-        <span className="mono">
-          {flagship ? 'Flagship' : String(index + 1).padStart(2, '0')} / {p.category}
-        </span>
-        <h3>{p.name}</h3>
-      </div>
-      {p.tags.length > 0 && (
-        <ul className="project-tags" aria-label="Project type">
-          {p.tags.map(t => (
-            <li key={t}>{projectTagLabels[t]}</li>
-          ))}
-        </ul>
-      )}
-      <dl>
-        <div><dt>Scope</dt><dd>{soloProjectScope}</dd></div>
-        <div><dt>Problem</dt><dd>{p.problem}</dd></div>
-        <div><dt>Solution</dt><dd>{p.solution}</dd></div>
-        <div><dt>Outcomes</dt><dd><ul className="outcomes">{p.outcomes.map(o => <li key={o}>{o}</li>)}</ul></dd></div>
-        <div><dt>Key functionality</dt><dd>{p.features.join(' · ')}</dd></div>
-        <div><dt>Technologies</dt><dd className="mono">{p.tech.join(' · ')}</dd></div>
-        {p.demo && (
-          <div className="demo-access-cell">
-            <dt>Demo access</dt>
-            <dd><ProjectDemoAccess demo={p.demo} /></dd>
+      <div className="case-layout">
+        <div className="case-content">
+          <div className="case-top">
+            <span className="mono">
+              {flagship ? 'Flagship' : String(index + 1).padStart(2, '0')} / {p.category}
+            </span>
+            <h3>{p.name}</h3>
           </div>
+          {p.tags.length > 0 && (
+            <ul className="project-tags" aria-label="Project type">
+              {p.tags.map(t => (
+                <li key={t}>{projectTagLabels[t]}</li>
+              ))}
+            </ul>
+          )}
+          <dl>
+            <div><dt>Problem</dt><dd>{p.problem}</dd></div>
+            <div><dt>Solution</dt><dd>{p.solution}</dd></div>
+            <div><dt>Outcomes</dt><dd><ul className="outcomes">{p.outcomes.map(o => <li key={o}>{o}</li>)}</ul></dd></div>
+            <div><dt>Technologies</dt><dd className="mono">{p.tech.join(' · ')}</dd></div>
+            {p.demo && (
+              <div className="demo-access-cell">
+                <dt>Demo access</dt>
+                <dd><ProjectDemoAccess demo={p.demo} /></dd>
+              </div>
+            )}
+          </dl>
+          {(p.live || p.repo || totalShots > 0) && (
+            <p className="links case-links">
+              {p.live && <a className="case-link-primary" href={p.live} target="_blank" rel="noreferrer">Live site ↗</a>}
+              {totalShots > 0 ? <a href={projectGalleryPath(p.slug)}>Screenshots ({totalShots}) →</a> : null}
+              {p.repo && <a href={p.repo} target="_blank" rel="noreferrer">Source ↗</a>}
+            </p>
+          )}
+        </div>
+        {p.images && p.images.length > 0 && (
+          <ProjectDeck
+            slug={p.slug}
+            name={p.name}
+            images={p.images}
+            isMobileApp={isMobileShot}
+            flagship={flagship}
+          />
         )}
-      </dl>
-      {(p.live || p.repo || p.images?.length) && (
-        <p className="links">
-          {p.live && <a href={p.live} target="_blank" rel="noreferrer">Live site</a>}
-          {p.repo && <a href={p.repo} target="_blank" rel="noreferrer">Source</a>}
-          {p.images?.length ? <a href={projectGalleryPath(p.slug)}>Screenshots ({p.images.length})</a> : null}
-        </p>
-      )}
+      </div>
     </article>
   )
 }
@@ -128,12 +145,13 @@ export const Projects = () => {
   return (
     <section id="projects" aria-labelledby="h-projects" className="sec">
       <Head n="03" id="h-projects" title="Projects" />
+      <p className="mono projects-note" data-reveal>All projects below are solo builds — designed, developed, and deployed end to end.</p>
       <div className="project-filters" data-reveal role="group" aria-label="Filter projects">
-        <button type="button" className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
+        <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
           All
         </button>
         {projectFilterOrder.map(tag => (
-          <button key={tag} type="button" className={filter === tag ? 'on' : ''} onClick={() => setFilter(tag)}>
+          <button key={tag} type="button" aria-pressed={filter === tag} className={filter === tag ? 'on' : ''} onClick={() => setFilter(tag)}>
             {projectTagLabels[tag]}
           </button>
         ))}
@@ -208,7 +226,7 @@ export const Contact = () => (
     <Head n="06" id="h-contact" title="Let's work together" />
     <p className="lead" data-reveal>Have a project, a system to extend or a bug nobody can find? Send a message.</p>
     <p className="cta-row" data-reveal>
-      <a className="cta" href={publicAsset(profile.resumeFile)} download target="_blank" rel="noreferrer">Download resume (PDF)</a>
+      <a className="cta" href={publicAsset(profile.resumeFile)} download>Download resume (PDF)</a>
     </p>
     <div className="contact-copy-row" data-reveal>
       <a className="cta big" href={`mailto:${profile.email}`}>{profile.email}</a>
@@ -227,10 +245,15 @@ export const Contact = () => (
 )
 
 export const Footer = () => (
-  <footer className="foot"><div><strong>{profile.name}</strong><span>{profile.title}</span></div>
-    <div className="links">
-      <a href={profile.linkedin}>LinkedIn</a>
-      {profile.github ? <a href={profile.github}>GitHub</a> : null}
+  <footer className="foot">
+    <div className="foot-inner">
+      <div><strong>{profile.name}</strong><span>{profile.title}</span></div>
+      <div className="links">
+        <a href={profile.linkedin}>LinkedIn</a>
+        {profile.github ? <a href={profile.github}>GitHub</a> : null}
+        <a href={`mailto:${profile.email}`}>Email</a>
+      </div>
+      <small>© {new Date().getFullYear()} {profile.name}</small>
     </div>
-    <small>© {new Date().getFullYear()} {profile.name}</small></footer>
+  </footer>
 )

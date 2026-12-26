@@ -17,7 +17,7 @@ export function CopyButton({ text, label }: Props) {
 
   return (
     <button type="button" className="copy-btn mono" onClick={copy} aria-label={copied ? `${label} copied` : `Copy ${label}`}>
-      {copied ? 'Copied' : 'Copy'}
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   )
 }

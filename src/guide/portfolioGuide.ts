@@ -128,7 +128,7 @@ function replyWhatsApp(): GuideReply {
 
 function replyLocation(): GuideReply {
   return {
-    text: `${profile.name} is based in ${profile.location}. ${profile.availability}`,
+    text: `${profile.name} is based in ${profile.location} (PKT / UTC+5). ${profile.availability}`,
     links: [
       { label: 'About', href: '#about' },
       { label: 'Contact', href: '#contact' },
@@ -385,20 +385,18 @@ function replyForGalleryLink(link: GuideLink): GuideReply {
 function tryContextualAnswer(q: string, ctx: GuideContext): GuideReply | null {
   const lastGuide = lastGuideTurn(ctx.history)
   const choices = lastGuide ? galleryLinksFromTurn(lastGuide) : []
-  const fallbackChoices = lastGuide?.links?.length ? lastGuide.links : []
 
-  if (lastGuide && isSelectionQuery(q)) {
-    const pool = choices.length ? choices : fallbackChoices
-    if (pool.length) {
-      const idx = parseOrdinalIndex(q, pool.length)
-      if (idx !== null && pool[idx]) return replyForGalleryLink(pool[idx])
+  if (lastGuide && choices.length > 0 && isSelectionQuery(q)) {
+    const idx = parseOrdinalIndex(q, choices.length)
+    if (idx !== null && choices[idx]) return replyForGalleryLink(choices[idx])
 
-      const byWord = matchLinkByWords(q, pool)
-      if (byWord?.href.startsWith('#/projects/')) return replyForGalleryLink(byWord)
+    const byWord = matchLinkByWords(q, choices)
+    if (byWord && !/^(all|open|view|show|project|projects|gallery|galleries|screens|screenshot)$/.test(q)) {
+      return replyForGalleryLink(byWord)
+    }
 
-      if (/^(yes|yeah|yep|yup|ok|okay|sure|please|go ahead)\b/.test(q) && choices.length === 1) {
-        return replyForGalleryLink(choices[0])
-      }
+    if (/^(yes|yeah|yep|yup|ok|okay|sure|please|go ahead)\b/.test(q) && choices.length === 1) {
+      return replyForGalleryLink(choices[0])
     }
   }
 
@@ -447,27 +445,21 @@ function suggestFromContext(raw: string, ctx: GuideContext): GuideReply {
     }
   }
 
-  if (lastGuide?.links?.length) {
+  if (lastGuide?.links?.length && /\b(first|second|third|last|1|2|3|that|this)\b/.test(q)) {
     const numbered = lastGuide.links.map((l, i) => `${i + 1}. ${l.label}`).join('\n')
     return {
-      text: `I'm not sure what "${q.trim()}" refers to. From my last reply, you can pick:\n${numbered}\nOr ask about contact, skills, or a project by name.`,
+      text: `From my last reply, here are the available options:\n${numbered}`,
       links: lastGuide.links,
     }
   }
 
-  const hints: string[] = []
-  if (/\b(number|phone|call|mobile)\b/.test(q)) hints.push('phone number')
-  if (/\b(email|mail)\b/.test(q)) hints.push('email address')
-  if (/\b(gallery|screenshot|screens)\b/.test(q)) hints.push('open project galleries')
-  if (!hints.length) hints.push('open project galleries', 'phone number', 'contact details')
-
   return {
-    text: `I don't have that on this portfolio, but you can ask for: ${hints.join(', ')}. Here are useful starting points:`,
+    text: `I'm focused specifically on ${profile.name}'s portfolio, so I can't answer unrelated questions — but I'd be glad to help you explore his work, live demos, skills, resume, or ways to get in touch.`,
     links: [
-      { label: `Phone — ${profile.phone}`, href: telHref },
-      { label: 'Email & contact', href: '#contact' },
-      { label: 'All projects', href: '#projects' },
-      ...galleryLinks().slice(0, 2),
+      { label: 'Explore projects', href: '#projects' },
+      { label: 'Accounting live demo', href: projectGalleryPath(flagshipProjectSlug) },
+      { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
+      { label: 'Contact & hiring', href: '#contact' },
     ],
   }
 }
@@ -477,7 +469,7 @@ export function answerPortfolioGuide(raw: string, ctx: GuideContext = { history:
   const q = normalize(raw)
   if (!q) {
     return {
-      text: 'Ask about projects, skills, galleries, or how to get in touch. I only use information from this portfolio.',
+      text: 'Ask me about projects, live demos, skills, experience, services, or how to reach Sameer.',
       links: [{ label: 'Browse projects', href: '#projects' }],
     }
   }
@@ -491,19 +483,90 @@ export function answerPortfolioGuide(raw: string, ctx: GuideContext = { history:
   const helpHit = tryHelpIntent(q)
   if (helpHit) return helpHit
 
-  if (/^(hi|hello|hey|salam|assalam)\b/.test(q) || includesAny(q, ['good morning', 'good evening'])) {
+  if (/^(hi|hello|hey|salam|assalam|yo|hii+|heyy+)\b/.test(q) || includesAny(q, ['good morning', 'good afternoon', 'good evening', 'how are you'])) {
     return {
-      text: `Hello — I'm the portfolio guide for ${profile.name}, ${profile.title} in ${profile.location}. I can point you to projects, screenshot galleries, skills, and contact options.`,
+      text: `Hello! I'm the assistant for ${profile.name}, a ${profile.title} based in ${profile.location}. Ask me about his projects, live demos, tech stack, availability, or contact details.`,
+      links: [
+        { label: 'About Sameer', href: '#about' },
+        { label: 'All projects', href: '#projects' },
+        { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
+      ],
+    }
+  }
+
+  if (/\b(thanks|thank you|thx|appreciate|awesome|great|cool|nice|perfect|amazing|good job|bye|goodbye|see you|take care)\b/.test(q)) {
+    return {
+      text: `Glad I could help! Whenever you're ready, feel free to explore the projects or reach out to ${profile.name} directly via email or WhatsApp.`,
+      links: [
+        { label: 'Contact & hiring', href: '#contact' },
+        { label: 'WhatsApp', href: whatsappHref(profile.whatsapp) },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['github', 'linkedin', 'social', 'profile link', 'git hub', 'linked in'])) {
+    return {
+      text: `You can connect with ${profile.name} or review his code on GitHub and LinkedIn:`,
+      links: [
+        { label: 'LinkedIn profile', href: profile.linkedin },
+        ...(profile.github ? [{ label: 'GitHub repositories', href: profile.github }] : []),
+        { label: 'Contact section', href: '#contact' },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['price', 'pricing', 'cost', 'rate', 'rates', 'charge', 'budget', 'quote', 'fee', 'how much', 'salary'])) {
+    return {
+      text: `Pricing depends on project scope, features, and timeline — ${profile.name} works on both freelance deliverables and full-time/remote roles. Send a short brief via email or WhatsApp for a realistic estimate.`,
+      links: [
+        { label: 'Contact & email', href: '#contact' },
+        { label: 'WhatsApp for a quick quote', href: whatsappHref(profile.whatsapp) },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['where', 'location', 'city', 'country', 'timezone', 'time zone', 'karachi', 'pakistan', 'based'])) {
+    return {
+      text: `${profile.name} is based in ${profile.location} (PKT / UTC+5) and is open to full-time roles, freelance projects, and remote work worldwide.`,
       links: [
         { label: 'About section', href: '#about' },
-        { label: 'All projects', href: '#projects' },
+        { label: 'Contact details', href: '#contact' },
       ],
+    }
+  }
+
+  if (includesAny(q, ['why hire', 'why should', 'strength', 'stand out', 'good at', 'specialize', 'what makes', 'different'])) {
+    return {
+      text: `${profile.name} builds complete, production-ready systems end to end — UI, backend, database, and deployment — for real business workflows (accounting, e-commerce, barcode billing, and Flutter printing tools), not just toy demos.`,
+      links: [
+        { label: 'Flagship accounting app', href: projectGalleryPath(flagshipProjectSlug) },
+        { label: 'Approach & principles', href: '#approach' },
+        { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['service', 'offer', 'can you build', 'do you build', 'can sameer build', 'make me', 'need a website', 'need an app', 'ecommerce', 'e-commerce', 'store', 'pos', 'saas'])) {
+    return {
+      text: `${profile.name} builds:\n• Custom web applications & business software (PHP, MySQL, React, Tailwind)\n• E-commerce storefronts & marketing websites\n• Cross-platform Flutter mobile & desktop apps\n• Existing system upgrades, debugging & deployment`,
+      links: [
+        { label: 'View projects', href: '#projects' },
+        { label: 'Start a project', href: '#contact' },
+        { label: 'WhatsApp', href: whatsappHref(profile.whatsapp) },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['education', 'college', 'degree', 'study', 'studying', 'aptech', 'university', 'school', 'icom', 'i.com'])) {
+    return {
+      text: `${profile.name}'s education:\n• Intermediate in Commerce (I.Com) — National Inter College (2025 – Present · Karachi)\n• ACCP — Web / Multimedia Management & Webmaster — Aptech Pakistan (2024 – Present · Karachi)`,
+      links: [{ label: 'Experience & Education', href: '#experience' }],
     }
   }
 
   if (includesAny(q, ['resume', 'cv', 'pdf'])) {
     return {
-      text: `You can download ${profile.name}'s resume as a PDF from the portfolio.`,
+      text: `You can download ${profile.name}'s resume as a PDF right below.`,
       links: [
         { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
         { label: 'Contact', href: '#contact' },
@@ -511,56 +574,71 @@ export function answerPortfolioGuide(raw: string, ctx: GuideContext = { history:
     }
   }
 
-  if (includesAny(q, ['skill', 'stack', 'technology', 'tech ', 'flutter', 'php', 'react', 'mysql', 'tailwind'])) {
+  if (includesAny(q, ['demo', 'login', 'password', 'credentials', 'admin'])) {
+    const flagship = projects.find(p => p.slug === flagshipProjectSlug)
+    if (flagship?.demo) {
+      return {
+        text: `Here are the live demo credentials for ${flagship.name}:\n• Username: ${flagship.demo.user}\n• Password: ${flagship.demo.password}\n${flagship.demo.hint ?? ''}`.trim(),
+        links: [
+          ...(flagship.live ? [{ label: 'Open live demo', href: flagship.live }] : []),
+          { label: 'View screenshots', href: projectGalleryPath(flagship.slug) },
+          { label: 'Projects section', href: '#projects' },
+        ],
+      }
+    }
+  }
+
+  if (includesAny(q, ['skill', 'stack', 'technology', 'tech ', 'flutter', 'php', 'react', 'mysql', 'tailwind', 'javascript', 'typescript', 'html', 'css', 'three', 'gsap', 'git'])) {
+    if (includesAny(q, ['flutter', 'dart'])) {
+      const flutterProjects = projects.filter(p => p.tech.some(t => /flutter/i.test(t)))
+      return {
+        text: `Flutter is used for cross-platform mobile and desktop business tools on this portfolio:\n${flutterProjects.map(p => `• ${p.name} — ${p.solution}`).join('\n')}`,
+        links: galleryLinks(p => flutterProjects.some(f => f.slug === p.slug)),
+      }
+    }
     const skillHit = skills.find(s => q.includes(normalize(s.name.split('/')[0].trim())))
     if (skillHit) {
       return {
         text: `${skillHit.name}: ${skillHit.use}${skillHit.projects.length ? ` Used in: ${skillHit.projects.join(', ')}.` : ''}`,
-        links: [{ label: 'Technology section', href: '#skills' }],
+        links: [{ label: 'Skills section', href: '#skills' }],
       }
     }
     const names = skills.map(s => s.name).join(', ')
     return {
-      text: `Core technologies on this site include ${names}. Each skill in the Technology section links to example projects.`,
-      links: [{ label: 'Open Technology', href: '#skills' }],
+      text: `Core technologies: ${names}. Open the Skills section to see how each is applied across projects.`,
+      links: [{ label: 'Open Skills', href: '#skills' }],
     }
   }
 
-  if (includesAny(q, ['experience', 'job', 'sulanza', 'work history', 'education'])) {
+  if (includesAny(q, ['experience', 'job', 'sulanza', 'work history', 'internship', 'career', 'worked'])) {
     return {
-      text: `${profile.name} documents experience and education on this portfolio (including work at Sulanza Tech). ${profile.soloBuildLine}`,
-      links: [{ label: 'Experience & education', href: '#experience' }],
-    }
-  }
-
-  if (includesAny(q, ['available', 'availability', 'freelance', 'full time', 'full-time', 'remote'])) {
-    return {
-      text: profile.availability,
-      links: [{ label: 'Get in touch', href: '#contact' }],
-    }
-  }
-
-  if (includesAny(q, ['about', 'who are you', 'who is', 'introduce', 'background'])) {
-    return {
-      text: `${profile.name} is a ${profile.title} in ${profile.location}. ${profile.soloBuildLine}`,
+      text: `${profile.name} worked as a Full-Stack Developer at Sulanza Tech (Jan 2026 – Jun 2026 · Karachi), shipping e-commerce, accounting, company websites, and cross-platform Flutter apps.`,
       links: [
-        { label: 'About section', href: '#about' },
-        { label: 'Projects', href: '#projects' },
+        { label: 'Experience & Education', href: '#experience' },
+        { label: 'Sulanza Tech website', href: projectGalleryPath('sulanza-website') },
       ],
     }
   }
 
-  if (includesAny(q, ['demo', 'login', 'password', 'admin'])) {
-    const flagship = projects.find(p => p.slug === flagshipProjectSlug)
-    if (flagship?.demo) {
-      return {
-        text: `The ${flagship.name} live demo uses the credentials shown on the project card and gallery (for reviewers only). ${flagship.demo.hint ?? ''}`.trim(),
-        links: [
-          { label: 'Flagship gallery', href: projectGalleryPath(flagship.slug) },
-          { label: 'Live demo', href: flagship.live! },
-          { label: 'Projects list', href: '#projects' },
-        ],
-      }
+  if (includesAny(q, ['available', 'availability', 'freelance', 'full time', 'full-time', 'remote', 'hire', 'hiring', 'open to'])) {
+    return {
+      text: profile.availability,
+      links: [
+        { label: 'Get in touch', href: '#contact' },
+        { label: 'WhatsApp', href: whatsappHref(profile.whatsapp) },
+        { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
+      ],
+    }
+  }
+
+  if (includesAny(q, ['about', 'who are you', 'who is', 'introduce', 'background', 'tell me about', 'sameer'])) {
+    return {
+      text: `${profile.name} is a ${profile.title} in ${profile.location}. ${profile.soloBuildLine}`,
+      links: [
+        { label: 'About section', href: '#about' },
+        { label: 'All projects', href: '#projects' },
+        { label: 'Download resume (PDF)', href: publicAsset(profile.resumeFile) },
+      ],
     }
   }
 
@@ -660,14 +738,6 @@ export function answerPortfolioGuide(raw: string, ctx: GuideContext = { history:
         { label: 'All projects', href: '#projects' },
         ...galleryLinks().slice(0, 3),
       ],
-    }
-  }
-
-  if (includesAny(q, ['flutter'])) {
-    const flutterProjects = projects.filter(p => p.tech.some(t => /flutter/i.test(t)))
-    return {
-      text: flutterProjects.map(p => projectSummary(p)).join(' '),
-      links: galleryLinks(p => flutterProjects.some(f => f.slug === p.slug)),
     }
   }
 
